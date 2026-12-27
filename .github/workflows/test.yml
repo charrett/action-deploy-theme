@@ -1,18 +1,115 @@
-name: Test
+name: CI
+
 on:
   pull_request:
-  push:
-    branches:
-      - main
-      - 'renovate/*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'renovate/'))
+  validate:
+    name: Lint, typecheck, and build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 18
-      - run: yarn
-      - run: yarn lint
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  test:
+    name: Tests and coverage / Node ${{ matrix.node-version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:coverage
+
+  check-dist:
+    name: Committed dist matches build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Compare expected and actual dist
+        if: >-
+          ${{
+            github.event.pull_request.user.login != 'renovate[bot]' ||
+            github.event.pull_request.head.repo.full_name != github.repository ||
+            !startsWith(github.head_ref, 'renovate/')
+          }}
+        run: |
+          untracked="$(git ls-files --others --exclude-standard -- dist/)"
+          if ! git diff --quiet --ignore-space-at-eol --text -- dist/ || [ -n "$untracked" ]; then
+            echo "Detected uncommitted changes after build. Run 'pnpm build' and commit dist/."
+            git diff --stat --ignore-space-at-eol --text -- dist/
+            if [ -n "$untracked" ]; then
+              printf 'Untracked files:\n%s\n' "$untracked"
+            fi
+            exit 1
+          fi
+      - name: Apply Renovate dist exemption
+        if: >-
+          ${{
+            github.event.pull_request.user.login == 'renovate[bot]' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.head_ref, 'renovate/')
+          }}
+        run: echo "Renovate PRs are rebuilt by the sync-dist workflow after merge."
+
+  required-checks-pass:
+    name: Required checks pass
+    if: always()
+    needs:
+      - validate
+      - test
+      - check-dist
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all required jobs succeeded
+        env:
+          REQUIRED_JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          if ! jq --exit-status 'all(.[]; .result == "success")' <<< "$REQUIRED_JOB_RESULTS"; then
+            echo "One or more required jobs did not succeed:"
+            jq . <<< "$REQUIRED_JOB_RESULTS"
+            exit 1
+          fi

@@ -1,5 +1,5 @@
 name: 'Deploy Ghost Theme'
-description: 'Build & deploy a theme to your Ghost site'
+description: 'Package and upload a theme to your Ghost site'
 branding:
   icon: 'cloud-lightning'
   color: 'gray-dark'
@@ -10,18 +10,22 @@ inputs:
   api-key:
     description: 'Ghost Admin API Key'
     required: true
+  version:
+    description: 'Minimum Ghost Admin API version'
+    required: false
+    default: 'v6.0'
   exclude:
     description: 'Files or folders to exclude (space-separated list)'
     required: false
   theme-name:
-    description: 'A custom theme name that overrides the default name in package.json'
+    description: 'A filename-safe custom theme name that overrides the default name in package.json'
     required: false
   file:
-    description: 'Path to a built zip file. If this is included, the `exclude` and `theme-name` options are ignored'
+    description: 'Workspace-contained path to a built zip file, resolved from `working-directory`. If set, `exclude` and `theme-name` are ignored'
     required: false
   working-directory:
-    description: 'A custom directory to zip when a theme is in a subdirectory'
+    description: 'A workspace-contained directory to zip when a theme is in a subdirectory'
     required: false
 runs:
-  using: 'node20'
+  using: 'node24'
   main: 'dist/index.js'

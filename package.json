@@ -1,28 +1,41 @@
 {
   "name": "action-deploy-theme",
-  "version": "1.6.6",
-  "repository": "git@github.com:TryGhost/action-deploy-theme.git",
-  "author": "Ghost Foundation",
+  "version": "2.0.4",
   "license": "MIT",
-  "main": "index.js",
-  "scripts": {
-    "build": "ncc build",
-    "lint": "eslint . --ignore-pattern dist --ext .js --cache",
-    "preship": "yarn build && yarn lint",
-    "ship": "STATUS=$(git status --porcelain); echo $STATUS; if [ -z \"$STATUS\" ]; then yarn version && git push --follow-tags; fi"
-  },
+  "author": "Ghost Foundation",
+  "repository": "git@github.com:TryGhost/action-deploy-theme.git",
   "files": [
-    "index.js",
-    "lib"
+    "dist",
+    "action.yml"
   ],
-  "devDependencies": {
-    "eslint": "8.57.0",
-    "eslint-plugin-ghost": "3.4.0"
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "oxlint --quiet && oxfmt --check .",
+    "lint:fix": "oxlint --fix && oxfmt .",
+    "format": "oxfmt .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.test.json",
+    "preship": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm build",
+    "ship": "pro-ship"
   },
   "dependencies": {
-    "@actions/core": "1.10.1",
-    "@actions/exec": "1.1.1",
-    "@tryghost/admin-api": "1.13.12",
-    "@vercel/ncc": "^0.38.0"
-  }
+    "@actions/core": "3.0.1",
+    "@actions/exec": "3.0.0",
+    "@tryghost/admin-api": "1.14.17",
+    "@vercel/ncc": "0.45.1",
+    "slug": "12.0.1"
+  },
+  "devDependencies": {
+    "@tryghost/pro-ship": "2.0.5",
+    "@types/node": "26.6.12",
+    "@types/slug": "5.0.9",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

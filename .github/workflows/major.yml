@@ -2,10 +2,15 @@ name: Update Major Version Tag
 on:
   push:
     tags:
-      - "v*"
+      - 'v*'
+
+permissions: {}
+
 jobs:
   update-major:
     name: Update Major Version Tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Move the floating major version tag to this release.
     steps:
-      - uses: nowactions/update-majorver@350dbed53ee9d6cd1f75ab4a3f9b9eba7e32bb64
+      - uses: nowactions/update-majorver@f2014bbbba95b635e990ce512c5653bd0f4753fb # v1.1.2
